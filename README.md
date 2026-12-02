@@ -5,11 +5,13 @@ a finished machine file comes out (DST, PES, PEC, JEF, EXP, VP3, XXX, U01, TBF),
 
 ## Run
 
-Python 3.9 or newer.
+Python 3.9 to 3.12 (the pinned numpy, scipy and scikit-image do not install on 3.13 or newer). Mac or Windows.
 
     python3 -m venv .venv
     .venv/bin/pip install -r requirements.txt
     .venv/bin/python app/server.py
+
+On Windows use `.venv\Scripts\pip` and `.venv\Scripts\python`. Notes for Claude Code are in [CLAUDE.md](CLAUDE.md).
 
 Then open http://127.0.0.1:8765. See [app/README.md](app/README.md) for what the app does.
 
