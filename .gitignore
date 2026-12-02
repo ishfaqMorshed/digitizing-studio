@@ -1,0 +1,41 @@
+# Python environment and caches
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Client orders and client artwork: kept on the team's machines, not in the repository
+jobs/
+samples/
+
+# Generated test output (renders, stitch files, comparison sheets)
+out/
+
+# Research scripts are kept; their results (pictures, JSON, stitch files) are not
+diag/**
+!diag/**/
+!diag/**/*.py
+!diag/**/*.md
+
+# Pictures, video, documents and machine files anywhere
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+*.bmp
+*.mp4
+*.mov
+*.pdf
+*.svg
+*.dst
+*.pes
+*.pec
+*.jef
+*.exp
+*.vp3
+*.xxx
+*.u01
+*.tbf
+*.emb
+*.zip

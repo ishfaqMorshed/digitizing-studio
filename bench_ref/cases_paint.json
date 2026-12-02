@@ -1,0 +1,208 @@
+[
+ {
+  "name": "muuu_127",
+  "image": "samples/muuu_input.png",
+  "image_sha256": "9516a600c6b0c4a0f4d6f035a5987bdb79e6b080079e7f2f527475b47afebdd1",
+  "args": {
+   "width_mm": 127,
+   "height_mm": 127,
+   "machine": "Happy",
+   "placement": "cap-front",
+   "fabric": "pique"
+  },
+  "crops": {
+   "title_left": [
+    0.0,
+    0.0,
+    0.52,
+    0.3
+   ],
+   "title_right": [
+    0.45,
+    0.0,
+    1.0,
+    0.32
+   ],
+   "cow_head": [
+    0.1,
+    0.2,
+    0.58,
+    0.52
+   ],
+   "dog_head": [
+    0.52,
+    0.42,
+    0.96,
+    0.7
+   ],
+   "cow_body": [
+    0.08,
+    0.5,
+    0.56,
+    0.82
+   ],
+   "feet": [
+    0.08,
+    0.78,
+    0.96,
+    1.0
+   ]
+  },
+  "note": "the order as placed in the app (5 in): the case to work on"
+ },
+ {
+  "name": "muuu_90",
+  "image": "samples/muuu_input.png",
+  "image_sha256": "9516a600c6b0c4a0f4d6f035a5987bdb79e6b080079e7f2f527475b47afebdd1",
+  "args": {
+   "width_mm": 90,
+   "height_mm": 90,
+   "machine": "Happy",
+   "placement": "cap-front",
+   "fabric": "pique"
+  },
+  "crops": {
+   "title_left": [
+    0.0,
+    0.0,
+    0.52,
+    0.3
+   ],
+   "title_right": [
+    0.45,
+    0.0,
+    1.0,
+    0.32
+   ],
+   "cow_head": [
+    0.1,
+    0.2,
+    0.58,
+    0.52
+   ],
+   "dog_head": [
+    0.52,
+    0.42,
+    0.96,
+    0.7
+   ],
+   "cow_body": [
+    0.08,
+    0.5,
+    0.56,
+    0.82
+   ],
+   "feet": [
+    0.08,
+    0.78,
+    0.96,
+    1.0
+   ]
+  },
+  "note": "HOLD-OUT, do not tune on it: the same artwork at 90 mm"
+ },
+ {
+  "name": "muuu_dog",
+  "image": "samples/muuu_dog.png",
+  "image_sha256": "10032695a8458421b80e417bdcc885ce10c2ab35815be28af38c4219833deee6",
+  "args": {
+   "width_mm": 80,
+   "machine": "Happy",
+   "placement": "cap-front",
+   "fabric": "pique"
+  },
+  "crops": {
+   "head": [
+    0.0,
+    0.0,
+    1.0,
+    0.55
+   ],
+   "body": [
+    0.0,
+    0.45,
+    1.0,
+    1.0
+   ]
+  },
+  "note": "HOLD-OUT: one animal alone at 80 mm wide"
+ },
+ {
+  "name": "muuu_title",
+  "image": "samples/muuu_title.png",
+  "image_sha256": "697093b47b8a554b8026f62bb31c89a3ff85e089128cf6d369af9bbdc5ac8490",
+  "args": {
+   "width_mm": 120,
+   "machine": "Happy",
+   "placement": "cap-front",
+   "fabric": "pique"
+  },
+  "crops": {
+   "left": [
+    0.0,
+    0.0,
+    0.55,
+    1.0
+   ],
+   "right": [
+    0.45,
+    0.0,
+    1.0,
+    1.0
+   ]
+  },
+  "note": "HOLD-OUT: the title lettering alone at 120 mm wide"
+ },
+ {
+  "name": "muuu_jpg",
+  "image": "samples/muuu_onwhite.jpg",
+  "image_sha256": "a6143915b9bed752cf9fca3d98d5ef644e3bd8cd72d3f2853ded247df3947e79",
+  "reference": "samples/muuu_input.png",
+  "args": {
+   "width_mm": 127,
+   "height_mm": 127,
+   "machine": "Happy",
+   "placement": "cap-front",
+   "fabric": "pique"
+  },
+  "crops": {
+   "title_left": [
+    0.0,
+    0.0,
+    0.52,
+    0.3
+   ],
+   "title_right": [
+    0.45,
+    0.0,
+    1.0,
+    0.32
+   ],
+   "cow_head": [
+    0.1,
+    0.2,
+    0.58,
+    0.52
+   ],
+   "dog_head": [
+    0.52,
+    0.42,
+    0.96,
+    0.7
+   ],
+   "cow_body": [
+    0.08,
+    0.5,
+    0.56,
+    0.82
+   ],
+   "feet": [
+    0.08,
+    0.78,
+    0.96,
+    1.0
+   ]
+  },
+  "note": "HOLD-OUT: the same artwork as a JPEG on a white background, scored against the clean PNG"
+ }
+]

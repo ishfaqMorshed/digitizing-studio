@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Digitizing Studio</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="menubar">
+  <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Digitizing Studio</div>
+  <nav class="menus">
+    <button type="button" data-act="jobs">Jobs</button>
+    <button type="button" data-act="new-order">New order</button>
+  </nav>
+  <div class="job-title" id="jobTitle"></div>
+</header>
+<div class="contextbar" id="contextbar"></div>
+<main>
+  <aside class="toolboxes" id="toolboxes" aria-label="Toolboxes"></aside>
+  <section class="stage" id="stage"></section>
+  <aside class="dockers" id="dockers" aria-label="Dockers"></aside>
+</main>
+<footer class="palette" id="palette" aria-label="Design palette"></footer>
+<footer class="statusbar" id="statusbar"></footer>
+<dialog id="orderDialog" class="dialog"></dialog>
+<dialog id="viewerDialog" class="dialog viewer"></dialog>
+<div class="toast" id="toast" role="status"></div>
+<script src="/static/trueview.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
