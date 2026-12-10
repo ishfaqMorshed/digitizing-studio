@@ -20,6 +20,7 @@ function h(tag, attrs = {}, ...kids) {
 }
 async function api(url, opts) {
   const r = await fetch(url, opts);
+  if (r.status === 401) { location.href = '/login'; throw new Error('Sign in to continue.'); }   // online only
   if (!r.ok) {
     let msg = r.statusText;
     try { msg = (await r.json()).error || msg; } catch (_) { /* not json */ }
@@ -49,6 +50,38 @@ const state = {
 };
 const AUTO_PLAY_S = 12;        // seconds a just-run job takes to play its whole stitch-out, whatever its stitch count
 const SIZE_NOTE_MAX_MM = 300;  // the size note offers no size with a side longer than this (hoops end about here)
+
+/* ------------------------------------------------------------------ online (Vercel + Supabase)
+   state.meta.cloud is false on the studio Mac, where none of this is used. */
+
+/* Online a job runs inside a request of its own; the screen watches the job as it does on the Mac. */
+function runOnline(id) {
+  if (state.meta && state.meta.cloud) fetch(`/api/jobs/${id}/run`, { method: 'POST', keepalive: true }).catch(() => {});
+}
+/* Online the artwork goes straight into the store (the host passes no more than 4.5 MB per request).
+   The form then names the stored file instead of carrying it. A file sent once is not sent again. */
+const sentArtwork = new WeakMap();
+async function sendArtwork(fd) {
+  const file = fd.get('artwork');
+  if (!file || !file.name) throw new Error('Choose an artwork file.');
+  let upload = sentArtwork.get(file);
+  if (!upload) {
+    const up = await api('/api/uploads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: file.name }) });
+    const put = await fetch(up.url, { method: 'PUT', headers: { 'Content-Type': file.type || 'application/octet-stream' }, body: file });
+    if (!put.ok) throw new Error('The artwork could not be sent. Check the connection and try again.');
+    upload = up.upload;
+    sentArtwork.set(file, upload);
+  }
+  fd.delete('artwork');
+  fd.set('upload', upload);
+  fd.set('filename', file.name);
+}
+function renderWho() {
+  const el = $('#who');
+  if (!el || !state.meta || !state.meta.cloud) return;
+  el.replaceChildren(h('span', {}, state.meta.user || ''),
+    h('button', { type: 'button', onclick: async () => { try { await fetch('/api/logout', { method: 'POST' }); } finally { location.href = '/login'; } } }, 'Sign out'));
+}
 
 /* ------------------------------------------------------------------ data */
 
@@ -475,6 +508,7 @@ async function tryAt(d, to, btn) {
   btn.disabled = true;
   try {
     const job = await api(`/api/jobs/${d.job.id}/copy`, { method: 'POST', body: fd });
+    runOnline(job.id);
     state.watch = job.id;
     location.hash = '#/job/' + job.id;
   } catch (e) { toast(e.message); btn.disabled = false; }
@@ -486,7 +520,7 @@ function renderStage() {
   stage.classList.remove('has-note');
   if (state.view === 'jobs') {
     const rows = state.jobs.map(j => h('tr', { tabindex: 0, onclick: () => { location.hash = '#/job/' + j.id; }, onkeydown: e => { if (e.key === 'Enter') location.hash = '#/job/' + j.id; } },
-      h('td', {}, h('div', { class: 'thumb', style: j.stitches ? `background-image:url(/api/jobs/${j.id}/file/thumb?v=${encodeURIComponent(j.updated || '')})` : '' })),
+      h('td', {}, h('div', { class: 'thumb', style: j.stitches ? `background-image:url(/api/jobs/${j.id}/file/thumb?v=${encodeURIComponent(j.rev || j.updated || '')})` : '' })),
       h('td', {}, h('strong', {}, j.name)), h('td', {}, j.client || '-'),
       h('td', { class: 'num' }, j.width_mm ? `${j.width_mm} × ${j.height_mm} mm` : '-'),
       h('td', { class: 'num' }, fmtInt(j.stitches)), h('td', { class: 'num' }, j.colours ?? '-'), h('td', { class: 'num' }, j.trims ?? '-'),
@@ -504,7 +538,9 @@ function renderStage() {
   if (!d) { stage.replaceChildren(h('div', { class: 'overlay' }, h('div', { class: 'card' }, h('div', { class: 'spool' })))); return; }
   if (d.job.status === 'Processing') {
     stage.replaceChildren(h('div', { class: 'overlay' }, h('div', { class: 'card' }, h('div', { class: 'spool' }),
-      h('h2', {}, 'Running the pipeline'), h('p', {}, 'Separating colours and generating stitches. A logo usually takes under ten seconds. The stitch-out plays as soon as it is ready.'))));
+      h('h2', {}, 'Running the pipeline'), h('p', {}, state.meta.cloud
+        ? `Separating colours and generating stitches. The stitch-out plays as soon as it is ready. Online a run may take up to ${Math.round(state.meta.run_limit_s / 60)} minutes; a design that needs longer is stopped and has to be run on the studio Mac.`
+        : 'Separating colours and generating stitches. A logo usually takes under ten seconds. The stitch-out plays as soon as it is ready.'))));
     return;
   }
   if (d.job.status === 'Failed' || !state.st) {
@@ -707,7 +743,9 @@ function openOrder(detail) {
     const btn = form.querySelector('[type=submit]');
     btn.disabled = true; err.hidden = true;
     try {
+      if (state.meta.cloud && !rerun) await sendArtwork(fd);
       const job = await api(rerun ? `/api/jobs/${j.id}/rerun` : '/api/jobs', { method: 'POST', body: fd });
+      runOnline(job.id);
       dlg.close();
       state.watch = job.id;
       if (location.hash === '#/job/' + job.id) route(); else location.hash = '#/job/' + job.id;
@@ -724,7 +762,7 @@ async function showJobs() {
   state.view = 'jobs'; state.jobId = null; state.detail = null; state.st = null; state.player.playing = false;
   try { state.jobs = await api('/api/jobs'); } catch (e) { toast(e.message); }
   renderAll();
-  if (state.jobs.some(j => j.status === 'Processing')) state.pollTimer = setTimeout(() => { if (state.view === 'jobs') showJobs(); }, 1500);
+  if (state.jobs.some(j => j.status === 'Processing')) state.pollTimer = setTimeout(() => { if (state.view === 'jobs') showJobs(); }, state.meta.cloud ? 3000 : 1500);
 }
 
 async function openJob(id) {
@@ -738,7 +776,7 @@ async function openJob(id) {
   if (d.job.status === 'Processing') {
     state.watch = id;                                  // its stitch-out plays when the result arrives (autoPlay)
     renderAll();
-    state.pollTimer = setTimeout(() => { if (state.jobId === id) openJob(id); }, 1000);
+    state.pollTimer = setTimeout(() => { if (state.jobId === id) openJob(id); }, state.meta.cloud ? 2000 : 1000);
     return;
   }
   const fresh = state.watch === id && d.job.status !== 'Failed';
@@ -773,5 +811,6 @@ window.addEventListener('hashchange', route);
 
 (async function init() {
   try { state.meta = await api('/api/meta'); } catch (e) { toast('The server did not answer: ' + e.message); return; }
+  renderWho();
   route();
 })();

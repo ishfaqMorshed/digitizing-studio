@@ -55,6 +55,27 @@ engine (`digitize.py`). These notes carry over what the owner has told Claude in
 
 The engine runs on its own too: `.venv/bin/python digitize.py --help`.
 
+## Online: Vercel and Supabase (10 Dec 2026, built, not live)
+
+- The owner, 10 Dec 2026: "Lets publish this, check supabase to upload it, and then push to git. After that will
+  host on vercel", then "Yes, go ahead" to: a new Supabase project, a team login, job storage in Supabase, runs
+  inside Vercel's limits. The README's "Online" section says how it works and what is not proven.
+- One code base, two ways of running. Without `SUPABASE_URL` the app is the studio Mac's app, unchanged (old and
+  new code answered the same on every request for four stored jobs; only the time stamp inside JEF files
+  differed). With it, `app/cloud.py` puts a login in front of everything and keeps jobs in Supabase. Keep both
+  working: test a change to `app/server.py` with `diag/cloud/test_app.py local` and `online` and `diff` the results.
+- A job online is one request (`/api/jobs/<id>/run`, asked for by the browser): the host gives a request no time
+  after its answer and stops it at its limit without warning, so a job cut off is marked failed by the next
+  request that reads it (`Store._settle`), not by the run.
+- Never put the app on a public address without the login, and never add a secret (service-role) key to the
+  host: the design is that the database's own rules guard every row and file. Client artwork is in the jobs.
+- The owner creates people's accounts and passwords in Supabase themselves. Claude adds emails to
+  `team_members` only on the owner's word, and never handles a password.
+- Nothing is created in Supabase yet: on 10 Dec 2026 it refused a new free project (the limit is 2 active free
+  projects, counted over the organisation's owners and admins). The owner has to choose: pause a free project
+  they do not need, pay for Pro (25 USD a month plus about 10 USD for each project after the first), or put this
+  app's tables into the "DM Studio" project. Do not pause or change the DM Studio project without their word.
+
 ## How a digitizer builds a design (read before changing the engine)
 
 - `DIGITIZING_RULES.md` is the rulebook: stitch type by shape, direction, underlay, pull compensation, density,

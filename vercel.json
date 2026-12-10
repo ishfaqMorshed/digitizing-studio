@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["sin1"],
+  "functions": {
+    "app/server.py": {
+      "maxDuration": 300,
+      "excludeFiles": "{engines/**,diag/**,h2h/**,out/**,jobs/**,samples/**,digitize_before_*.py,digitize_previous.py}"
+    }
+  }
+}

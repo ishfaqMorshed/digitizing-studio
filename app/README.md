@@ -39,14 +39,15 @@ Then open http://127.0.0.1:8765
 
 - Editable objects and the light fixes that depend on them (reorder colours, delete or
   recolour a shape, change one shape's stitch type, angle, density, underlay, pull).
-- Accounts and roles.
+- Roles. (Online the app has a team login, `app/cloud.py`; on the studio Mac it has none.)
 - Hoop-fit and needle-count checks (need machine profiles).
 
 ## Files
 
-- `app/server.py` - web server and jobs API
+- `app/server.py` - web server and jobs API, the same on the studio Mac and online
+- `app/cloud.py` - online only: the team login, jobs and files in Supabase (see "Online" in the README above this folder)
 - `app/engine.py` - runs a job, checks, export, worksheet
-- `app/static/` - the screen (HTML, CSS, JavaScript)
+- `app/static/` - the screen (HTML, CSS, JavaScript); `login.html` is the online sign-in page
 - `jobs/<id>/` - one folder per order: artwork, order, result, stitch plan, exports
 
 ## After an engine update
