@@ -38,6 +38,8 @@ settings below, the app works as it always did (jobs in `jobs/`, no login, nothi
     `maxDuration` in `vercel.json` and the setting `DS_RUN_LIMIT_S` to the same number). A job that needs longer is
     stopped and shown as failed with that reason: run it on the studio Mac. Vercel's processors are slower than the
     Mac, by how much is not measured yet.
+  - Memory, measured on the Mac on 10 Dec 2026: a 60 mm badge needs about 0.45 GB at its peak, a 175 mm badge
+    about 1.0 GB. Vercel's free plan gives a request 2 GB, so the largest jobs may not fit there either.
   - Vercel passes at most 4.5 MB per request, so artwork goes from the browser straight into Supabase, pictures and
     the stitch plan come straight from it, and the download is sent in pieces.
   - Storage: a finished job takes about 1 to 20 MB (the preview picture is most of it). Supabase's free plan holds
