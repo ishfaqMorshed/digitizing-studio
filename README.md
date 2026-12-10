@@ -17,7 +17,7 @@ Then open http://127.0.0.1:8765. See [app/README.md](app/README.md) for what the
 
 ## What is where
 
-- `digitize.py` - the engine: artwork to clean vector to stitches, checks, previews and machine files.
+- `digitize.py` - the engine: artwork to stitches, checks, previews and machine files. A picture is read straight from its pixels (no tracing step since 10 Dec 2026).
   It can also run on its own: `.venv/bin/python digitize.py --help`.
 - `trueview.py`, `app/static/trueview.js` - the realistic preview: every stitch drawn as a raised, twisted thread
   (taken from the Embroidery Digitizer project).

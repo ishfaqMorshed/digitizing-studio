@@ -96,6 +96,17 @@ details.box .tag { margin-left: auto; font: 500 10px var(--mono); letter-spacing
   background-image: linear-gradient(rgba(0,0,0,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,.035) 1px, transparent 1px); background-size: 20px 20px; }
 .canvas-wrap.dragging { cursor: grabbing; }
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* the size note: a row of its own above the canvas, so it never covers the design */
+.stage.has-note { grid-template-rows: auto minmax(0, 1fr) auto; }
+.size-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 9px 12px; background: var(--warn-soft); color: #5c3b07; border-bottom: 1px solid #e3cf9f; font-size: 12.5px; line-height: 1.45; }
+.size-note.strong { background: var(--bad-soft); color: #6d1a14; border-bottom-color: #e8bdb8; }
+.size-note .text { flex: 1 1 320px; min-width: 0; }
+.size-note b { display: block; font-weight: 600; font-size: 13.5px; }
+.size-note .acts { display: flex; gap: 6px; flex: none; align-items: center; }
+/* a ruler of a round length in the corner of the canvas */
+.scale-bar { position: absolute; right: 12px; bottom: 10px; display: grid; justify-items: center; gap: 3px; font: 500 11px var(--mono); color: var(--ink); pointer-events: none; }
+.scale-bar i { display: block; box-sizing: border-box; height: 7px; border: 1.5px solid var(--ink); border-top: 0; }
+.scale-bar span { background: rgba(249,247,242,.86); padding: 0 6px; border-radius: 3px; }
 .ruler-tag { position: absolute; left: 10px; bottom: 10px; font: 500 11px var(--mono); color: var(--quiet); background: rgba(249,247,242,.86); padding: 2px 7px; border-radius: 3px; pointer-events: none; }
 .player { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; padding: 6px 10px; background: var(--panel); border-top: 1px solid var(--line); }
 .player input[type=range] { flex: 1; accent-color: var(--accent); min-width: 80px; }
@@ -157,6 +168,8 @@ dl.facts dd { margin: 0; text-align: right; font: 500 12px var(--mono); }
 .formats label { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--raised); font: 500 12px var(--mono); text-transform: uppercase; cursor: pointer; }
 .formats label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 .formats input { accent-color: var(--accent); margin: 0; }
+.fmt-colour { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-left: auto; background: conic-gradient(#e5484d, #f5a524, #30a46c, #3e63dd, #8e4ec6, #e5484d); }
+.hint .fmt-colour { margin: 0 2px 0 0; vertical-align: -1px; }
 .row { display: flex; gap: 6px; flex-wrap: wrap; }
 .row .btn { flex: 1; justify-content: center; }
 

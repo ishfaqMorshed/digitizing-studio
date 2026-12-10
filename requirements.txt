@@ -18,6 +18,5 @@ scipy==1.13.1
 shapely==2.0.7
 svgelements==1.9.6
 tifffile==2024.8.30
-vtracer==0.6.15
 Werkzeug==3.1.9
 zipp==3.23.1

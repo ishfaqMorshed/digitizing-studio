@@ -9,9 +9,11 @@ import zipfile
 from pathlib import Path
 
 import pyembroidery as pe
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 import digitize as d
+import rule_check
 
 # the nine machine formats the stitch library can write today
 FORMATS = [
@@ -26,6 +28,15 @@ FORMATS = [
     ("tbf", "Tajima, with colour data"),
 ]
 FORMAT_IDS = [f for f, _ in FORMATS]
+# What each format keeps of the thread colours (checked 9 Dec 2026 by writing a job and reading every file back).
+# "exact": each thread's own colour. "chart": the nearest colour of the maker's fixed thread chart. "none": the file
+# holds stitches and colour stops only, so Hatch and every other program show their own default colours for it;
+# that is the format, not a fault in the file (Wilcom: "Colors in machine files").
+FORMAT_COLOURS = dict(dst="none", exp="none", u01="none", pes="exact", vp3="exact", xxx="exact", tbf="exact",
+                      pec="chart", jef="chart")
+# PES version 6 stores every thread's own colour and name. Version 1, the library's default, stores only an index
+# into Brother's chart: the duck's navy came back black and its yellow came back orange.
+WRITE_SETTINGS = {"pes": {"version": 6}}
 STATUSES = ["Processing", "Needs review", "Approved", "Delivered", "Failed"]
 PLACEMENTS = ["left-chest", "cap-front", "back", "sleeve", "patch", "towel"]
 
@@ -113,9 +124,20 @@ def artwork_bare(job_dir, order):
         if art.suffix.lower() == ".svg":
             return None
         import paint_bench as pb
+        cut = None
+        if d.TEXTURED[0]:                            # a photo or mock-up: the border-colour test below would count cloth
+            rgb, alpha = d.load_image(str(art))      # texture as artwork, so the design is the engine's own cut-out
+            lab, _ = d.separate_colours(rgb, alpha)
+            cut = Path(job_dir) / "design_cutout.tmp.png"
+            Image.fromarray(np.dstack([rgb, np.where(lab != d.BG, 255, 0).astype(np.uint8)])).save(cut)
+            art = cut
         case = dict(name="design", image=str(art.resolve()), frozen=False,
                     args=dict(width_mm=order.get("width_mm") or None, height_mm=order.get("height_mm") or None))
-        _, design = pb.target(case)
+        try:
+            _, design = pb.target(case)
+        finally:
+            if cut is not None:
+                cut.unlink(missing_ok=True)
         seq = [c for c in read_json(Path(job_dir) / "design_stitches.json")["colours"] if c["blocks"]]
         shift, _ = pb.register(design, seq)
         cover = pb.paint(design.shape, seq, shift) >= 0
@@ -126,7 +148,7 @@ def artwork_bare(job_dir, order):
 
 
 def outline_check(acc):
-    """Every element's stitched edge against its exact outline (traced from the vector). The goal is 100 %: the check
+    """Every element's stitched edge against its exact outline (read from the artwork). The goal is 100 %: the check
     passes only when every element's outline is within the tolerance all the way round."""
     if not acc or not acc.get("elements_judged"):
         return None
@@ -172,6 +194,25 @@ def checks(sheet, pat, bare=None):
     return [c for c in out if c]
 
 
+def digitizer_checks(job_dir):
+    """The digitizer's checklist (rule_check.py; the rules are in DIGITIZING_RULES.md): what a hand digitizer would
+    not accept in this stitch plan. Each finding names its first few pieces, so it can be looked up in the Elements
+    list. A job never fails to finish because of this list."""
+    try:
+        out = []
+        for c in rule_check.findings(job_dir):
+            value = c["value"]
+            if c["ok"] is False and c.get("detail"):
+                value += ": " + "; ".join(c["detail"][:3]) + (" ..." if len(c["detail"]) > 3 else "")
+            out.append(dict(name=c["name"], value=value, target=c["target"], ok=c["ok"]))
+            if c.get("size"):                        # "Detail against size": the numbers behind the app's size note
+                out[-1]["size"] = c["size"]
+        return out
+    except Exception:
+        traceback.print_exc()
+        return []
+
+
 def run_job(job_dir):
     """Run the pipeline for the order stored in job_dir. Always leaves job.json in a final state."""
     job_dir = Path(job_dir)
@@ -180,7 +221,8 @@ def run_job(job_dir):
     write_json(job_dir / "job.json", job)
     t0 = time.time()
     try:
-        sheet = d.digitize(str(job_dir / order["artwork"]), str(job_dir / "design"),
+        art = job_dir / order["artwork"]             # the customer's own file, as it was uploaded
+        sheet = d.digitize(str(art), str(job_dir / "design"),
                            width_mm=order.get("width_mm") or None, height_mm=order.get("height_mm") or None,
                            machine=order.get("machine") or None, software=order.get("software") or None,
                            fabric=order.get("fabric") or None, placement=order.get("placement") or None,
@@ -188,8 +230,8 @@ def run_job(job_dir):
                            bold=float(order.get("bold") or 0), base_fill=bool(order.get("base_fill", True)))
         pat, _ = pattern_for(job_dir)
         seconds = round(time.time() - t0, 1)         # the pipeline's own time, before the checks
-        result = dict(sheet=sheet, checks=checks(sheet, pat, artwork_bare(job_dir, order)), seconds=seconds,
-                      format=d.machine_format(order.get("machine")))
+        result = dict(sheet=sheet, checks=checks(sheet, pat, artwork_bare(job_dir, order)) + digitizer_checks(job_dir),
+                      seconds=seconds, format=d.machine_format(order.get("machine")))
         write_json(job_dir / "result.json", result)
         im = Image.open(job_dir / "design_preview.png").convert("RGB")
         im.thumbnail((320, 320))
@@ -270,7 +312,7 @@ def worksheet_pdf(job_dir):
 
 
 def export_zip(job_dir, formats):
-    """Machine files in the chosen formats, plus worksheet, preview and vector master, as one zip."""
+    """Machine files in the chosen formats, plus worksheet and preview, as one zip."""
     job_dir = Path(job_dir)
     job = read_json(job_dir / "job.json")
     name = slug(job["name"])
@@ -283,10 +325,9 @@ def export_zip(job_dir, formats):
             if fmt not in FORMAT_IDS:
                 continue
             path = exp / ("%s.%s" % (name, fmt))
-            pe.write(pat, str(path))
+            pe.write(pat, str(path), WRITE_SETTINGS.get(fmt))
             z.write(path, path.name)
         z.write(worksheet_pdf(job_dir), name + "_worksheet.pdf")
-        for src, dst in (("design_preview.png", name + "_preview.png"), ("design_vector.svg", name + "_vector.svg")):
-            if (job_dir / src).exists():
-                z.write(job_dir / src, dst)
+        if (job_dir / "design_preview.png").exists():
+            z.write(job_dir / "design_preview.png", name + "_preview.png")
     return buf.getvalue(), name + ".zip"

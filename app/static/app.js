@@ -41,10 +41,14 @@ const state = {
   meta: null, jobs: [], view: 'jobs',
   jobId: null, detail: null, st: null,
   realistic: true, tf: { scale: 6, ox: 0, oy: 0 },
-  player: { n: 0, playing: false, speed: 40, acc: 0 },
-  outlines: true, misses: true, selEl: null, onlyBelow: false,
+  player: { n: 0, playing: false, speed: 40, acc: 0, last: 0, auto: 0 },   // auto: the speed of a just-run job's own play (autoPlay)
+  outlines: true, misses: false, selEl: null, onlyBelow: false,   // misses: the red review marks, shown when asked for (Misses button)
   cv: null, pollTimer: null,
+  watch: null,                 // the job seen running: its stitch-out plays once when the result arrives
+  hideNote: new Set(),         // jobs whose size note was hidden
 };
+const AUTO_PLAY_S = 12;        // seconds a just-run job takes to play its whole stitch-out, whatever its stitch count
+const SIZE_NOTE_MAX_MM = 300;  // the size note offers no size with a side longer than this (hoops end about here)
 
 /* ------------------------------------------------------------------ data */
 
@@ -192,8 +196,13 @@ function draw() {
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(x - 2 * r, y); ctx.lineTo(x + 2 * r, y); ctx.moveTo(x, y - 2 * r); ctx.lineTo(x, y + 2 * r); ctx.stroke();
   }
-  const tag = $('#zoomTag');
-  if (tag) tag.textContent = `${(scale / (96 / 25.4) * 100).toFixed(0)}%  ·  ${state.realistic ? 'realistic view' : 'stitch view'}`;
+  const tag = $('#zoomTag'), bar = $('#scaleBar'), real = scale / (96 / 25.4);
+  if (tag) tag.textContent = `about ${real < 10 ? real.toFixed(1) : real.toFixed(0)}× real size  ·  ${state.realistic ? 'realistic view' : 'stitch view'}`;
+  if (bar) {                                         // a ruler of a round length: how big the design really is, whatever the zoom
+    const mm = [1, 2, 5, 10, 20, 50, 100].reduce((a, b) => (Math.abs(b * scale - 110) < Math.abs(a * scale - 110) ? b : a));
+    bar.firstChild.style.width = `${mm * scale}px`;
+    bar.lastChild.textContent = `${mm} mm`;
+  }
 }
 
 function bindCanvas(wrap, cv) {
@@ -315,16 +324,18 @@ function pickElement(i) {
   setN(S.elements[i].b);
   document.querySelectorAll('.elist button').forEach(b => b.classList.toggle('now', Number(b.dataset.i) === i));
 }
-function tick() {
+function tick(t) {
   const p = state.player, S = state.st;
-  if (!p.playing || !S) return;
-  p.acc += (800 / 60 / 60) * p.speed;                   // a machine at 800 stitches a minute, times the speed
+  if (!p.playing || !S) { p.auto = 0; return; }
+  const dt = p.last ? Math.min(0.1, (t - p.last) / 1000) : 1 / 60;   // seconds since the last frame, whatever the screen's rate
+  p.last = t;
+  p.acc += (800 / 60) * (p.auto || p.speed) * dt;       // a machine at 800 stitches a minute, times the speed
   const step = Math.floor(p.acc);
   if (step > 0) {
     p.acc -= step;
     p.n = Math.min(S.total, p.n + step);
     draw(); syncPlayer();
-    if (p.n >= S.total) { p.playing = false; syncPlayer(); return; }
+    if (p.n >= S.total) { p.playing = false; p.auto = 0; syncPlayer(); return; }
   }
   requestAnimationFrame(tick);
 }
@@ -332,9 +343,18 @@ function togglePlay() {
   const p = state.player, S = state.st;
   if (!S) return;
   if (!p.playing && p.n >= S.total) p.n = 0;
-  p.playing = !p.playing; p.acc = 0; state.selEl = null;
+  p.playing = !p.playing; p.acc = 0; p.last = 0; p.auto = 0; state.selEl = null;
   syncPlayer();
   if (p.playing) requestAnimationFrame(tick);
+}
+/* a job that has just been run plays its stitch-out once, start to finish, in about AUTO_PLAY_S seconds */
+function autoPlay() {
+  const p = state.player, S = state.st;
+  if (!S || !S.total || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  p.n = 0; p.acc = 0; p.last = 0; p.playing = true; state.selEl = null;
+  p.auto = Math.max(1, S.total / (800 / 60) / AUTO_PLAY_S);
+  syncPlayer();
+  requestAnimationFrame(tick);
 }
 function stepColour(dir) {
   const S = state.st;
@@ -411,9 +431,59 @@ function renderTitle() {
   el.replaceChildren(...[h('strong', {}, j.name), j.client ? h('span', {}, j.client) : null, h('span', { class: 'chip ' + chipClass(j.status) }, j.status)].filter(Boolean));
 }
 
+/* The size note above the canvas. When the artwork is finer than thread can sew at the ordered size (the checklist's
+   "Detail against size"), say so in plain words and offer the same design at the size where it sews cleanly. */
+function sizeAdvice(d) {
+  const c = d && d.result && (d.result.checks || []).find(x => x.size);
+  return c && c.ok === false ? c.size : null;
+}
+function sizeNote(d) {
+  const a = sizeAdvice(d);
+  if (!a || state.hideNote.has(d.job.id)) return null;
+  const o = d.order, s = d.result.sheet, k = a.factor;
+  const up = v => Math.ceil(v * k / 5) * 5;            // the order's own size, scaled and rounded up to 5 mm
+  const to = k ? { width_mm: o.width_mm ? up(o.width_mm) : null, height_mm: o.height_mm ? up(o.height_mm) : null } : null;
+  if (to && !to.width_mm && !to.height_mm) to.width_mm = a.clean_width_mm;      // an order without a size (vector artwork)
+  const mm = v => String(Math.round(v * 10) / 10);
+  const now = o.width_mm ? `${mm(o.width_mm)} mm wide` : o.height_mm ? `${mm(o.height_mm)} mm high` : `${mm(a.width_mm)} mm wide`;
+  const at = to ? (to.width_mm ? `${to.width_mm} mm wide` : `${to.height_mm} mm high`) : null;
+  const big = to && Math.max(s.width_mm, s.height_mm) * k > SIZE_NOTE_MAX_MM;   // larger than a hoop: nothing to try
+  const strong = a.fine_pct > 15, pct = Math.round(a.fine_pct);
+  const fine = `${pct >= 95 ? 'Nearly all' : `About ${pct}%`} of this artwork is finer than a thread can sew at this size`;
+  const text = !to
+    ? `${fine}, and even at ${a.checked_to_mm} mm wide much of it still is. Painted or textured artwork has to be redrawn in flat colours first.`
+    : big
+      ? `${fine}. It would need about ${at} to sew cleanly, which is more than a hoop takes: painted or finely drawn artwork has to be simplified first.`
+      : strong
+        ? `${fine} (lines under 1 mm, gaps under 0.8 mm), so those parts thicken and run together. The size you order is for the whole picture. It needs about ${at} to sew cleanly; at a smaller size the artwork has to be simplified.`
+        : `${fine}, so the thinnest lines are thickened or left out. All of it is kept from about ${at}.`;
+  const note = h('div', { class: 'size-note' + (strong ? ' strong' : ''), role: 'note' },
+    h('div', { class: 'text' }, h('b', {}, strong ? `Too detailed for ${now}` : `Some fine detail is lost at ${now}`), text),
+    h('div', { class: 'acts' },
+      to && !big ? h('button', { class: 'btn primary', type: 'button', title: 'Runs the same artwork at this size as a new job. This job stays as it is.',
+        onclick: e => tryAt(d, to, e.currentTarget) }, `Try it at ${to.width_mm || to.height_mm} mm`) : null,
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => { state.hideNote.add(d.job.id); note.remove(); $('#stage').classList.remove('has-note'); } }, 'Hide')));
+  return note;
+}
+async function tryAt(d, to, btn) {
+  const fd = new FormData();
+  const put = (k, v) => fd.set(k, v == null ? '' : v === true ? 'on' : v === false ? 'off' : Array.isArray(v) ? v.join(',') : String(v));
+  for (const [k, v] of Object.entries(d.order)) if (k !== 'artwork') put(k, v);
+  put('width_mm', to.width_mm); put('height_mm', to.height_mm);
+  put('name', `${d.job.name.replace(/ \(\d+ mm\)$/, '').slice(0, 68)} (${to.width_mm || to.height_mm} mm)`);
+  put('client', d.job.client || '');
+  btn.disabled = true;
+  try {
+    const job = await api(`/api/jobs/${d.job.id}/copy`, { method: 'POST', body: fd });
+    state.watch = job.id;
+    location.hash = '#/job/' + job.id;
+  } catch (e) { toast(e.message); btn.disabled = false; }
+}
+
 function renderStage() {
   const stage = $('#stage');
   state.cv = null;
+  stage.classList.remove('has-note');
   if (state.view === 'jobs') {
     const rows = state.jobs.map(j => h('tr', { tabindex: 0, onclick: () => { location.hash = '#/job/' + j.id; }, onkeydown: e => { if (e.key === 'Enter') location.hash = '#/job/' + j.id; } },
       h('td', {}, h('div', { class: 'thumb', style: j.stitches ? `background-image:url(/api/jobs/${j.id}/file/thumb?v=${encodeURIComponent(j.updated || '')})` : '' })),
@@ -434,7 +504,7 @@ function renderStage() {
   if (!d) { stage.replaceChildren(h('div', { class: 'overlay' }, h('div', { class: 'card' }, h('div', { class: 'spool' })))); return; }
   if (d.job.status === 'Processing') {
     stage.replaceChildren(h('div', { class: 'overlay' }, h('div', { class: 'card' }, h('div', { class: 'spool' }),
-      h('h2', {}, 'Running the pipeline'), h('p', {}, 'Separating colours, building the vector and generating stitches. A logo usually takes under ten seconds.'))));
+      h('h2', {}, 'Running the pipeline'), h('p', {}, 'Separating colours and generating stitches. A logo usually takes under ten seconds. The stitch-out plays as soon as it is ready.'))));
     return;
   }
   if (d.job.status === 'Failed' || !state.st) {
@@ -444,9 +514,13 @@ function renderStage() {
     return;
   }
   const cv = h('canvas', { 'aria-label': 'Design canvas' });
-  const wrap = h('div', { class: 'canvas-wrap' }, cv, h('div', { class: 'ruler-tag', id: 'zoomTag' }), h('div', { class: 'proc-tag', id: 'procTag', hidden: true }));
+  const wrap = h('div', { class: 'canvas-wrap' }, cv, h('div', { class: 'ruler-tag', id: 'zoomTag' }),
+    h('div', { class: 'scale-bar', id: 'scaleBar', title: 'This length on the real embroidery' }, h('i', {}), h('span', {})),
+    h('div', { class: 'proc-tag', id: 'procTag', hidden: true }));
   const S = state.st, proc = S.elements.length > 0;
-  stage.replaceChildren(wrap, h('div', { class: 'player' },
+  const note = sizeNote(d);
+  stage.classList.toggle('has-note', !!note);
+  stage.replaceChildren(...[note].filter(Boolean), wrap, h('div', { class: 'player' },
     h('button', { class: 'btn', type: 'button', id: 'playBtn', onclick: togglePlay, style: 'min-width:64px;justify-content:center' }, 'Play'),
     proc ? h('button', { class: 'btn', type: 'button', title: 'Back to the end of the previous element', onclick: () => stepElement(-1) }, '◂ Element') : null,
     proc ? h('button', { class: 'btn', type: 'button', title: 'Make the next element: outline run, underlay, then top stitching', onclick: () => stepElement(1) }, 'Element ▸') : null,
@@ -456,7 +530,7 @@ function renderStage() {
     h('input', { type: 'range', id: 'seek', min: 0, max: S.total, step: 1, value: S.total, 'aria-label': 'Stitch position', oninput: e => { state.player.playing = false; state.selEl = null; setN(Number(e.target.value)); } }),
     h('span', { class: 'now', id: 'nowColour' }),
     h('span', { class: 'count', id: 'count' }),
-    h('select', { class: 'btn', 'aria-label': 'Playback speed', onchange: e => { state.player.speed = Number(e.target.value); } },
+    h('select', { class: 'btn', 'aria-label': 'Playback speed', onchange: e => { state.player.speed = Number(e.target.value); state.player.auto = 0; } },
       [[1, 'Machine speed'], [10, '10×'], [40, '40×'], [150, '150×']].map(([v, t]) => h('option', { value: v, selected: state.player.speed === v }, t)))));
   state.cv = cv;
   bindCanvas(wrap, cv);
@@ -475,6 +549,10 @@ function renderDockers() {
   const threadM = S.runs.reduce((a, r) => a + r.mm, 0) / 1000;
   const fact = (k, v) => [h('dt', {}, k), h('dd', {}, v)];
   const formats = state.meta.formats, preset = new Set(['dst', d.result.format]);
+  // DST, EXP and U01 hold no thread colours: one file that does goes into the download with them, for checking in Hatch
+  const keeps = id => (formats.find(f => f.id === id) || {}).colours === 'exact';
+  if (![...preset].some(keeps)) preset.add('pes');
+  const colourNote = { exact: 'keeps the thread colours', chart: "nearest colours of the maker's thread chart", none: 'no colours in the file: Hatch shows its own' };
   const failed = d.result.checks.filter(c => c.ok === false).length;
   el.replaceChildren(
     h('details', { class: 'box', open: true }, h('summary', {}, 'Design information'),
@@ -503,11 +581,13 @@ function renderDockers() {
         h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => openViewer('match') }, 'Open match report')))),
     h('details', { class: 'box', open: true }, h('summary', {}, 'Export'),
       h('div', { class: 'box-body' },
-        h('div', { class: 'formats', id: 'formats' }, formats.map(f => h('label', { title: f.machines }, h('input', { type: 'checkbox', value: f.id, checked: preset.has(f.id) }), f.id))),
+        h('div', { class: 'formats', id: 'formats' }, formats.map(f => h('label', { title: `${f.machines}. ${colourNote[f.colours] || ''}` },
+          h('input', { type: 'checkbox', value: f.id, checked: preset.has(f.id) }), f.id, f.colours === 'exact' ? h('span', { class: 'fmt-colour', 'aria-label': 'keeps the thread colours' }) : null))),
         h('div', { class: 'row' },
           h('button', { class: 'btn primary', type: 'button', onclick: exportZip }, 'Download files'),
           h('a', { class: 'btn', href: `/api/jobs/${d.job.id}/worksheet.pdf`, target: '_blank', rel: 'noopener' }, 'Worksheet PDF')),
-        h('p', { class: 'hint' }, 'The download holds the chosen machine files, the worksheet, the preview and the vector master.'))));
+        h('p', { class: 'hint' }, h('span', { class: 'fmt-colour' }), ' keeps the thread colours. DST, EXP and U01 cannot hold colours, so Hatch shows its own for them: open the PES there to see the real ones. The worksheet lists the colour order.'),
+        h('p', { class: 'hint' }, 'The download holds the chosen machine files, the worksheet and the preview.'))));
 }
 
 function elementsBox(S, sheet) {
@@ -526,8 +606,8 @@ function elementsBox(S, sheet) {
   return h('details', { class: 'box ours', open: true },
     h('summary', {}, 'Elements', h('span', { class: 'tag' }, `${S.elements.length} · ${below} under 100%`)),
     h('div', { class: 'box-body' },
-      acc ? h('p', { class: 'note info' }, `Each element is outlined first, then filled. Its exact outline comes from the vector; `,
-        h('b', {}, `${acc.accurate_pct}%`), ` of all outline length has the stitched edge within ${acc.tolerance_mm} mm (${acc.elements_at_100} of ${acc.elements_judged} elements at 100%). Red marks on the canvas show the rest.`) : null,
+      acc ? h('p', { class: 'note info' }, `Each element is outlined first, then filled. Its exact outline comes from the artwork; `,
+        h('b', {}, `${acc.accurate_pct}%`), ` of all outline length has the stitched edge within ${acc.tolerance_mm} mm (${acc.elements_at_100} of ${acc.elements_judged} elements at 100%). The Misses button above the canvas marks the rest in red: review marks on screen only, never in the stitch file.`) : null,
       h('label', { class: 'check-field' }, h('input', { type: 'checkbox', checked: state.onlyBelow, onchange: e => { state.onlyBelow = e.target.checked; fill(); } }), 'Only elements under 100%'),
       list));
 }
@@ -574,8 +654,8 @@ function exportZip() {
 
 function openViewer(kind) {
   const dlg = $('#viewerDialog'), id = state.jobId;
-  const tabs = [['match', 'Match report', 'Vector artwork, simulated stitch-out, and where they differ. Orange is within 0.3 mm; magenta is beyond.'],
-    ['preview', 'Preview', 'Realistic rendering of the stitch file.'], ['vector', 'Vector master', 'The clean vector the stitches are generated from.'],
+  const tabs = [['match', 'Match report', 'The artwork as the engine reads it, the simulated stitch-out, and where they differ. Orange is within 0.3 mm; magenta is beyond.'],
+    ['preview', 'Preview', 'Realistic rendering of the stitch file.'],
     ['artwork', 'Client artwork', 'The file uploaded with the order.']];
   const show = k => {
     const t = tabs.find(x => x[0] === k);
@@ -596,7 +676,7 @@ function openOrder(detail) {
   const fabricSel = h('select', { name: 'fabric' }, h('option', { value: '' }, 'Set from placement'), m.fabrics.map(f => h('option', { value: f, selected: o.fabric === f }, f)));
   const form = h('form', { novalidate: true },
     rerun ? null : h('label', { class: 'field wide' }, h('span', {}, 'Artwork'), h('input', { type: 'file', name: 'artwork', accept: '.png,.jpg,.jpeg,.webp,.bmp,.svg', required: true }),
-      h('small', {}, 'PNG, JPG, WEBP, BMP or SVG. A sharp image at least 1,000 pixels wide traces best.')),
+      h('small', {}, 'PNG, JPG, WEBP, BMP or SVG. The stitches are made straight from this file: send the sharpest, largest one you have (2,000 pixels wide or more is best).')),
     h('div', { class: 'grid2' },
       h('label', { class: 'field' }, h('span', {}, 'Design name'), h('input', { name: 'name', value: j.name || '', placeholder: 'Taken from the file name', maxlength: 80 })),
       h('label', { class: 'field' }, h('span', {}, 'Client'), h('input', { name: 'client', value: j.client || '', maxlength: 80 })),
@@ -629,6 +709,7 @@ function openOrder(detail) {
     try {
       const job = await api(rerun ? `/api/jobs/${j.id}/rerun` : '/api/jobs', { method: 'POST', body: fd });
       dlg.close();
+      state.watch = job.id;
       if (location.hash === '#/job/' + job.id) route(); else location.hash = '#/job/' + job.id;
     } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; }
   });
@@ -655,14 +736,17 @@ async function openJob(id) {
   if (state.jobId !== id) return;
   state.detail = d; state.st = null;
   if (d.job.status === 'Processing') {
+    state.watch = id;                                  // its stitch-out plays when the result arrives (autoPlay)
     renderAll();
     state.pollTimer = setTimeout(() => { if (state.jobId === id) openJob(id); }, 1000);
     return;
   }
+  const fresh = state.watch === id && d.job.status !== 'Failed';
+  if (state.watch === id) state.watch = null;
   if (d.result) {
     try { state.st = prepareStitches(await api(`/api/jobs/${id}/stitches`)); state.player.n = state.st.total; } catch (e) { toast(e.message); }
   }
-  if (state.jobId === id) renderAll();
+  if (state.jobId === id) { renderAll(); if (fresh && state.st) autoPlay(); }
 }
 
 function route() {

@@ -39,3 +39,6 @@ diag/**
 *.tbf
 *.emb
 *.zip
+
+# Keys for paid services (Vectorizer.AI): never in the repository
+.env

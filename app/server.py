@@ -7,6 +7,7 @@ An order (artwork + details) becomes a job. The pipeline runs in the background 
 review screen shows the result: preview, stitch player, checks, match report and exports.
 """
 import io
+import shutil
 import sys
 import threading
 import time
@@ -70,12 +71,13 @@ def order_from_form(form, artwork):
         if v and v < MIN_SIZE_MM:
             abort(400, "%s is %g mm. Sizes are in millimetres, and under %g mm is too small to embroider: "
                        "for 5 cm enter 50, for 5 inches enter 127." % (label, v, MIN_SIZE_MM))
-    return dict(artwork=artwork, width_mm=number(form.get("width_mm")), height_mm=number(form.get("height_mm")),
-                machine=(form.get("machine") or "").strip(), software=(form.get("software") or "").strip(),
-                placement=placement if placement in engine.PLACEMENTS else "",
-                fabric=form.get("fabric") if form.get("fabric") in d.FABRICS else "",
-                thread_colours=colours, text=(form.get("text") or "").strip(),
-                bold=number(form.get("bold")) or 0, base_fill=form.get("base_fill", "on") in ("on", "true", "1"))
+    order = dict(artwork=artwork, width_mm=number(form.get("width_mm")), height_mm=number(form.get("height_mm")),
+                 machine=(form.get("machine") or "").strip(), software=(form.get("software") or "").strip(),
+                 placement=placement if placement in engine.PLACEMENTS else "",
+                 fabric=form.get("fabric") if form.get("fabric") in d.FABRICS else "",
+                 thread_colours=colours, text=(form.get("text") or "").strip(),
+                 bold=number(form.get("bold")) or 0, base_fill=form.get("base_fill", "on") in ("on", "true", "1"))
+    return order
 
 
 @app.errorhandler(400)
@@ -97,7 +99,8 @@ def static_file(name):
 
 @app.get("/api/meta")
 def meta():
-    return jsonify(formats=[dict(id=f, machines=m) for f, m in engine.FORMATS], statuses=engine.STATUSES,
+    return jsonify(formats=[dict(id=f, machines=m, colours=engine.FORMAT_COLOURS.get(f, "none")) for f, m in engine.FORMATS],
+                   statuses=engine.STATUSES,
                    placements=engine.PLACEMENTS, fabrics=sorted(d.FABRICS),
                    placement_fabric=d.PLACEMENT_FABRIC,
                    machines=sorted({k.title() for k, _ in d.MACHINE_FORMATS}))
@@ -157,6 +160,29 @@ def rerun(job_id):
     return jsonify(job)
 
 
+@app.post("/api/jobs/<job_id>/copy")
+def copy_job(job_id):
+    """A new job from this job's artwork with the order details in the form: the same design at another size
+    (the size note's "Try it at ... mm"). The job it was made from is left as it is."""
+    src = job_dir(job_id)
+    old = engine.read_json(src / "order.json")
+    order = order_from_form(request.form, old["artwork"])
+    if not old["artwork"].endswith(".svg") and not order["width_mm"] and not order["height_mm"]:
+        abort(400, "Give a width or a height in millimetres.")
+    new_id = uuid.uuid4().hex[:10]
+    p = JOBS / new_id
+    p.mkdir()
+    shutil.copyfile(src / old["artwork"], p / old["artwork"])
+    was = engine.read_json(src / "job.json")
+    job = dict(id=new_id, name=((request.form.get("name") or was["name"]).strip()[:80] or "Design"),
+               client=(request.form.get("client") or "").strip()[:80], status="Processing",
+               created=time.strftime("%Y-%m-%d %H:%M"), created_ts=time.time(), error=None)
+    engine.write_json(p / "job.json", job)
+    engine.write_json(p / "order.json", order)
+    start(p)
+    return jsonify(job), 201
+
+
 @app.post("/api/jobs/<job_id>/status")
 def set_status(job_id):
     p = job_dir(job_id)
@@ -184,7 +210,7 @@ def job_file(job_id, kind):
     p = job_dir(job_id)
     order = engine.read_json(p / "order.json")
     names = dict(preview="design_preview.png", thumb="design_thumb.png", match="design_match.png",
-                 vector="design_vector.svg", artwork=order["artwork"])
+                 artwork=order["artwork"])
     if kind not in names or not (p / names[kind]).exists():
         abort(404)
     return send_file(p / names[kind], max_age=0)
