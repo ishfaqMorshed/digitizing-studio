@@ -27,7 +27,9 @@ settings below, the app works as it always did (jobs in `jobs/`, no login, nothi
   Only people on that list get in, whoever else has an account. The app has no sign-up page and no password reset:
   the studio owner does both in Supabase. Turning off "Allow new users to sign up" there is a good second lock.
 - **Vercel** runs the app. Import the repository, add the settings `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`
-  (Supabase: Project Settings, API keys; the publishable key, not a secret one), deploy. Vercel finds `app/server.py`
+  (Supabase: Project Settings, API keys; the publishable key, not a secret one), deploy. Add them before the first
+  deploy: on a web host without them the app answers every request with "not set up" (it never runs there without
+  the login), and a setting added later only counts from the next deploy. Vercel finds `app/server.py`
   by itself. [vercel.json](vercel.json) sets the region (Singapore, beside the database), the time one request may
   take, and what is left out of the bundle; `.python-version` pins Python 3.12.
 - **No secret key anywhere.** The app talks to Supabase as the signed-in person. The rules in `schema.sql` let
@@ -40,6 +42,8 @@ settings below, the app works as it always did (jobs in `jobs/`, no login, nothi
     Mac, by how much is not measured yet.
   - Memory, measured on the Mac on 10 Dec 2026: a 60 mm badge needs about 0.45 GB at its peak, a 175 mm badge
     about 1.0 GB. Vercel's free plan gives a request 2 GB, so the largest jobs may not fit there either.
+  - Vercel's free plan includes 4 hours of processor time a month (read 11 Dec 2026). A job is all processor
+    time: about a minute for a mid-size badge on the Mac. Past the allowance Vercel can pause a free account.
   - Vercel passes at most 4.5 MB per request, so artwork goes from the browser straight into Supabase, pictures and
     the stitch plan come straight from it, and the download is sent in pieces.
   - Storage: a finished job takes about 1 to 20 MB (the preview picture is most of it). Supabase's free plan holds

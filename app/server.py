@@ -80,7 +80,19 @@ if cloud.ENABLED:
     store = cloud.Store()
     cloud.install(app, STATIC)                   # the login, in front of everything below
 else:
-    store = LocalStore(ROOT / "jobs")
+    # The studio Mac: jobs in a folder, no login. Never on a web host: there, without the Supabase settings,
+    # the app serves nothing at all rather than run open to everybody.
+    HOST_SIGNS = ("VERCEL", "VERCEL_ENV", "VERCEL_URL", "AWS_LAMBDA_FUNCTION_NAME", "LAMBDA_TASK_ROOT")
+    try:
+        store = None if any(os.environ.get(k) for k in HOST_SIGNS) else LocalStore(ROOT / "jobs")
+    except OSError:                              # a host's disk cannot be written to: not the studio Mac either
+        store = None
+    if store is None:
+        @app.before_request
+        def not_set_up():
+            return Response("Digitizing Studio is not set up on this host yet. Add the settings SUPABASE_URL and "
+                            "SUPABASE_PUBLISHABLE_KEY in the host's project settings, then deploy again.\n",
+                            status=503, mimetype="text/plain")
 
 
 def need(job_id):
