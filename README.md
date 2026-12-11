@@ -48,9 +48,19 @@ settings below, the app works as it always did (jobs in `jobs/`, no login, nothi
   `diag/cloud/test_app.py local|online ...` puts one order through the whole app either way and the two results
   must be the same. To click through the online screen here, start the stand-in, then the app with
   `SUPABASE_URL=http://127.0.0.1:8790 SUPABASE_PUBLISHABLE_KEY=test PORT=8766`.
-- **Not proven yet (10 Dec 2026).** Everything above was tested against the stand-in only. No Supabase project
-  existed for this app and nothing was deployed to Vercel, so three things are still open: that Supabase answers as
-  the stand-in does, that the engine's packages build and start on Vercel, and how long real jobs take there.
+- **Testing against a real Supabase project.** `diag/cloud/test_supabase.py` sends every request the app's store
+  makes (rows, files, links, the browser's upload) to the real project and reads the answers, and checks that
+  somebody with only the public key gets nothing from the real table, team list and bucket. It signs in as nobody,
+  so it works on a throwaway table and bucket that are made and removed in SQL; the file says how.
+- **How far it is proven (11 Dec 2026).**
+  - On the real Supabase project: the rules, in a dry run with pretend people that undoes itself (no login, an
+    account that is not on the team list, an email that is not confirmed: nothing to see, nothing to change; a team
+    member: jobs and files, and never the team list). And the store: 50 checks of `test_supabase.py`, none failed.
+  - The app on the Mac, talking to the real project: every page and request is closed before sign-in, and a made-up
+    login is turned away.
+  - Not yet: a real person signing in and putting an order through (nobody's password belongs in a test, so the
+    first sign-in is the owner's), and everything on Vercel: that the app builds and starts there, and how long
+    real jobs take.
 
 ## What is where
 

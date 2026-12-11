@@ -55,7 +55,7 @@ engine (`digitize.py`). These notes carry over what the owner has told Claude in
 
 The engine runs on its own too: `.venv/bin/python digitize.py --help`.
 
-## Online: Vercel and Supabase (10 Dec 2026, built, not live)
+## Online: Vercel and Supabase (built 10 Dec 2026, Supabase ready 11 Dec, not on Vercel yet)
 
 - The owner, 10 Dec 2026: "Lets publish this, check supabase to upload it, and then push to git. After that will
   host on vercel", then "Yes, go ahead" to: a new Supabase project, a team login, job storage in Supabase, runs
@@ -71,10 +71,21 @@ The engine runs on its own too: `.venv/bin/python digitize.py --help`.
   host: the design is that the database's own rules guard every row and file. Client artwork is in the jobs.
 - The owner creates people's accounts and passwords in Supabase themselves. Claude adds emails to
   `team_members` only on the owner's word, and never handles a password.
-- Nothing is created in Supabase yet: on 10 Dec 2026 it refused a new free project (the limit is 2 active free
-  projects, counted over the organisation's owners and admins). The owner has to choose: pause a free project
-  they do not need, pay for Pro (25 USD a month plus about 10 USD for each project after the first), or put this
-  app's tables into the "DM Studio" project. Do not pause or change the DM Studio project without their word.
+- The Supabase project exists since 11 Dec 2026: "Digitizing Studio", id `arwqaotbyvfwbwhfjjdg`, organisation
+  "DM a1", free plan, Singapore. (On 10 Dec Supabase refused it: 2 active free projects is the limit, counted
+  over the organisation's owners and admins. The owner freed a slot and wrote "Slot is free, go".) It holds
+  `supabase/schema.sql` and nothing else: no accounts, an empty team list, no jobs. Never touch the "DM Studio"
+  project in the same organisation: it is the owner's live product.
+- Proven on that project (README, "How far it is proven"): the rules, and every request of the store. Open: the
+  first real sign-in (the owner's; Claude cannot type anybody's password into a hosted login) and everything on
+  Vercel. A free project is paused after a week without use; the owner wakes it in Supabase's dashboard.
+- On the Mac the app runs against the real project from the launch entry `digitizing-studio-online-real`
+  (port 8767, in `Business/.claude/launch.json`, which holds the project's address and public key; they are in
+  `out/online-test/real/supabase.env` too, outside git). The stand-in entries are `...-online-standin` and
+  `...-online-test`. The public key is not a secret, but it stays out of the repository all the same.
+- The project lets anybody with the public key make an account ("Allow new users to sign up" is on by default).
+  Such an account sees nothing, because it is not on the team list. The owner was advised to turn sign-ups off in
+  the dashboard; Claude has no way to change that setting.
 
 ## How a digitizer builds a design (read before changing the engine)
 

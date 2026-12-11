@@ -44,7 +44,8 @@ revoke all on function private.is_team_member() from public;
 grant usage on schema private to authenticated;
 grant execute on function private.is_team_member() to authenticated;
 
-revoke all on public.team_members, public.jobs from anon;
+-- A new project gives signed-in people every right on a new table: keep only what the app uses.
+revoke all on public.team_members, public.jobs from anon, authenticated;
 grant select on public.team_members to authenticated;
 grant select, insert, update, delete on public.jobs to authenticated;
 
