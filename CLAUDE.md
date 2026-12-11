@@ -55,7 +55,7 @@ engine (`digitize.py`). These notes carry over what the owner has told Claude in
 
 The engine runs on its own too: `.venv/bin/python digitize.py --help`.
 
-## Online: Vercel and Supabase (built 10 Dec 2026, Supabase ready 11 Dec, not on Vercel yet)
+## Online: Vercel and Supabase (built 10 Dec 2026, live on Vercel 11 Dec, nobody can sign in yet)
 
 - The owner, 10 Dec 2026: "Lets publish this, check supabase to upload it, and then push to git. After that will
   host on vercel", then "Yes, go ahead" to: a new Supabase project, a team login, job storage in Supabase, runs
@@ -96,9 +96,11 @@ The engine runs on its own too: `.venv/bin/python digitize.py --help`.
   Chrome (`DEPLOY.md`) became the newest commit; Vercel built that in 28 seconds. So a release ends with a commit
   or a merge made on GitHub's site as the owner. Never force-push to the copy. A change of Vercel's settings
   counts only from the next build.
-- The online version builds and starts on Vercel (11 Dec 2026): without the two Supabase settings the live
-  address answers "not set up" (503), as built. The settings are added in Vercel, Environment Variables; the
-  owner pastes the key (Claude does not type keys into forms). A run on Vercel is still untested.
+- **Live on Vercel since 11 Dec 2026.** The owner pasted the key into Vercel's Environment Variables (Claude does
+  not type keys into forms), Claude pressed Redeploy in the owner's Chrome, and https://digitizing-studio1.vercel.app
+  now shows the sign-in page: `/` goes to `/login`, the job list answers "Sign in to continue.", a made-up login
+  answers "Wrong email or password." (so the app reaches Supabase with the key). Still untested there: a real
+  sign-in (no accounts exist yet) and a run.
 - Claude can work in the owner's Chrome on the Mac when its Claude extension is connected (it was, from 11 Dec
   2026); without it Chrome can only be looked at.
 - To give Vercel the link the owner made this repository public on 11 Dec 2026. It holds the code and these
