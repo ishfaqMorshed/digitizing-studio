@@ -83,6 +83,26 @@ The engine runs on its own too: `.venv/bin/python digitize.py --help`.
   (port 8767, in `Business/.claude/launch.json`, which holds the project's address and public key; they are in
   `out/online-test/real/supabase.env` too, outside git). The stand-in entries are `...-online-standin` and
   `...-online-test`. The public key is not a secret, but it stays out of the repository all the same.
+- **Vercel builds from a copy of this repository** (11 Dec 2026). The owner gave Vercel this repository's link;
+  Vercel's import made a private copy, `ishfaqMorshed/digitizing-studio1` (one commit, the old `main`), and
+  deploys that copy's `main` to https://digitizing-studio1.vercel.app (project `digitizing-studio1`, account
+  "ishfaqmorshed's projects", free plan). The old version has no login and cannot start there (it answered 500).
+  The copy is the git remote `vercel` in this checkout.
+- **Releasing to Vercel.** On the free plan Vercel builds a commit only when GitHub knows its author as the
+  account's owner. This Mac has no git name set, so a commit made here is signed "apple@...local": pushed straight
+  to the copy's `main` it was blocked ("couldn't find a Git account for the commit author"), and Vercel's
+  Redeploy button then offers only "Upgrade to Pro" (do not press it). What worked on 11 Dec 2026: the code was
+  already on the copy's `main` (the blocked commit), and a small commit made on GitHub's site in the owner's
+  Chrome (`DEPLOY.md`) became the newest commit; Vercel built that in 28 seconds. So a release ends with a commit
+  or a merge made on GitHub's site as the owner. Never force-push to the copy. A change of Vercel's settings
+  counts only from the next build.
+- The online version builds and starts on Vercel (11 Dec 2026): without the two Supabase settings the live
+  address answers "not set up" (503), as built. The settings are added in Vercel, Environment Variables; the
+  owner pastes the key (Claude does not type keys into forms). A run on Vercel is still untested.
+- Claude can work in the owner's Chrome on the Mac when its Claude extension is connected (it was, from 11 Dec
+  2026); without it Chrome can only be looked at.
+- To give Vercel the link the owner made this repository public on 11 Dec 2026. It holds the code and these
+  notes, no keys and no client files. Whether it goes back to private is the owner's decision.
 - The project lets anybody with the public key make an account ("Allow new users to sign up" is on by default).
   Such an account sees nothing, because it is not on the team list. The owner was advised to turn sign-ups off in
   the dashboard; Claude has no way to change that setting.
